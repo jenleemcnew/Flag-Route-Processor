@@ -111,6 +111,7 @@ tbody tr.rp td:first-child{border-left:3px solid var(--amber);}
 .badge.pickup{background:var(--amber);color:white;}
 .badge.new{background:#EDE9FE;color:var(--purple);border:1px solid #C4B5FD;}
 .badge.renewal{background:#E0F2FE;color:#0369A1;border:1px solid #BAE6FD;}
+.badge.auto{background:#DCFCE7;color:#15803D;border:1px solid #86EFAC;margin-top:3px;}
 .mmpill{display:inline-flex;align-items:center;gap:3px;font-size:10px;color:var(--red);background:#FEF2F2;border:1px solid #FECACA;border-radius:4px;padding:2px 6px;margin-top:2px;}
 .contact a{color:#4F46E5;text-decoration:none;font-size:12px;}
 .contact a:hover{text-decoration:underline;}
@@ -318,6 +319,13 @@ tbody tr.done-row td:first-child{border-left-color:#9CA3AF !important;}
         <option value="Renewal">Renewal</option>
       </select>
     </div>
+    <div class="fg"><span class="fl">Auto-Renew</span>
+      <select id="f-auto" onchange="go()">
+        <option value="">All</option>
+        <option value="yes">Opted in</option>
+        <option value="no">Not opted in</option>
+      </select>
+    </div>
     <div class="fg"><span class="fl">Holiday ⚠</span>
       <select id="f-mm" onchange="go()">
         <option value="">All</option>
@@ -437,11 +445,18 @@ tbody tr.done-row td:first-child{border-left-color:#9CA3AF !important;}
       <div class="fg">
         <input type="text" id="ex-q" placeholder="Search name / address…" oninput="goExpired()" style="width:180px;">
       </div>
+      <div class="fg"><span class="fl">Auto-Renew</span>
+        <select id="ex-auto" onchange="goExpired()">
+          <option value="">All</option>
+          <option value="yes">Opted in</option>
+          <option value="no">Not opted in</option>
+        </select>
+      </div>
       <button class="clr" onclick="clrExpired()">✕ Clear</button>
     </div>
 
     <div style="margin:12px 28px;padding:10px 14px;background:#FFF8E6;border:1px solid #F5C842;border-radius:6px;font-size:13px;color:#78350F;line-height:1.55;">
-      💡 <strong>Win-back targets.</strong> These addresses had active subscriptions in 2024 or 2025 but did not renew for 2026. Consider reaching out — they already know the program.
+      💡 <strong>Win-back targets.</strong> These addresses had active subscriptions in 2024 or 2025 but did not renew for 2026. Consider reaching out — they already know the program. Anyone marked <strong>🔁 AUTO</strong> asked to be renewed automatically: send them a renewal invoice first.
     </div>
 
     <div class="twrap">
@@ -592,6 +607,9 @@ const FIELD_DEFS = [
   {key:'sub',       label:'Subdivision',         required:true,  aliases:['sub','subdivision','neighborhood','community','subdiv']},
   {key:'route',     label:'Route Code',          required:true,  aliases:['route','route code','rt','route #']},
   {key:'scout',     label:'Scout / Volunteer',   required:true,  aliases:['scout','volunteer','assigned to','rep']},
+  // Listed before 'rn' so its partial match claims an "Auto-Renew" header before 'rn' (alias 'ren') can.
+  {key:'auto_renew',label:'Auto-Renew',          required:false, aliases:['auto-renew','auto renew','autorenew','auto-renewal','auto renewal','renew automatically','renew me automatically','automatically'],
+                     desc:'Yes/No answer to the form\'s auto-renew question'},
   {key:'rn',        label:'New or Renewal',      required:true,  aliases:['(r)en\n(n)ew','r/n','ren','new/renewal','renewal','type','(r)en','new or renewal'],
                      desc:'Column with R for renewal, N for new'},
   {key:'started',   label:'Started / Payment Date', required:true, aliases:['started','start date','date started','date paid','payment date','paid date','start']},
@@ -607,6 +625,12 @@ const FIELD_DEFS = [
   {key:'email',     label:'Email',               required:false, aliases:['email','email address','e-mail']},
   {key:'notes',     label:'Notes',               required:false, aliases:['notes','comments','special instructions','instructions']},
 ];
+
+// True for a yes-style answer in the Auto-Renew column (Yes, Y, X, True, checked box text).
+function isYes(v){
+  const t = String(v ?? '').trim().toLowerCase();
+  return t === 'yes' || t === 'y' || t === 'x' || t === 'true' || t.startsWith('yes');
+}
 
 function headerFingerprint(headers){
   return headers.map(h=>h.toLowerCase().trim()).sort().join('|');
@@ -855,6 +879,7 @@ function processMapped(C){
         phone:    hasCol('phone') ? String(cell(r,'phone')||'').trim() : '',
         email:    hasCol('email') ? String(cell(r,'email')||'').trim() : '',
         rn:       isNew ? 'New' : 'Renewal',
+        auto_renew: isYes(cell(r,'auto_renew')),
         date_parsed:       dateVal ? `${dateVal.getFullYear()}-${String(dateVal.getMonth()+1).padStart(2,'0')}-${String(dateVal.getDate()).padStart(2,'0')}` : '',
         payment_date_display: fmtDate(dateVal),
         started_display:   fmtDate(startedDate),
@@ -896,6 +921,7 @@ function processMapped(C){
           name, address: addr, subdivision: sub, route, exp_year: expYear2,
           scout: scoutExp, started: fmtDate2(startedDate2),
           years: years2,
+          auto_renew: isYes(cell(r,'auto_renew')),
         });
       }
     }
@@ -962,12 +988,14 @@ function goExpired(){
   const sub   = document.getElementById('ex-sub').value;
   const route = document.getElementById('ex-route').value;
   const year  = document.getElementById('ex-year').value;
+  const auto  = document.getElementById('ex-auto').value;
   const q     = document.getElementById('ex-q').value.toLowerCase();
 
   exFiltered = EXPIRED_DATA.filter(r=>{
     if(sub   && r.subdivision !== sub)   return false;
     if(route && r.route !== route)        return false;
     if(year  && r.exp_year !== year)      return false;
+    if(auto  && r.auto_renew !== (auto === 'yes')) return false;
     if(q && !r.name.toLowerCase().includes(q) && !r.address.toLowerCase().includes(q)) return false;
     return true;
   });
@@ -984,7 +1012,7 @@ function goExpired(){
 function srtEx(k){ if(exSortKey===k) exSortDir*=-1; else{exSortKey=k;exSortDir=1;} goExpired(); }
 
 function clrExpired(){
-  ['ex-sub','ex-route','ex-year'].forEach(id=>document.getElementById(id).value='');
+  ['ex-sub','ex-route','ex-year','ex-auto'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('ex-q').value='';
   goExpired();
 }
@@ -1006,7 +1034,7 @@ function renderExpired(){
       ? `<span style="font-size:10px;font-weight:600;font-family:'DM Mono',monospace;padding:2px 7px;border-radius:20px;background:#FEF2F2;color:var(--red);border:1px solid #FECACA;">2025</span>`
       : `<span style="font-size:10px;font-weight:600;font-family:'DM Mono',monospace;padding:2px 7px;border-radius:20px;background:#F3F4F6;color:#9CA3AF;border:1px solid #E5E7EB;">2024</span>`;
     return `<tr style="background:white;border-bottom:1px solid var(--border);">
-      <td><strong style="font-size:13px">${r.name||'—'}</strong></td>
+      <td><strong style="font-size:13px">${r.name||'—'}</strong>${r.auto_renew?' <span class="badge auto">🔁 AUTO</span>':''}</td>
       <td style="font-family:'DM Mono',monospace;font-size:12px;white-space:nowrap">${r.address}</td>
       <td style="font-size:12px">${r.subdivision||'—'}</td>
       <td style="font-family:'DM Mono',monospace;font-size:12px;text-align:center">${r.route}</td>
@@ -1019,7 +1047,8 @@ function renderExpired(){
 
   sumbar.innerHTML = `<span>Showing <strong>${exFiltered.length}</strong> of ${EXPIRED_DATA.length} non-renewed</span>
     <span>📅 Expired 2025: <strong>${yr2025}</strong></span>
-    <span>📅 Expired 2024: <strong>${yr2024}</strong></span>`;
+    <span>📅 Expired 2024: <strong>${yr2024}</strong></span>
+    <span>🔁 Opted into auto-renew: <strong>${exFiltered.filter(r=>r.auto_renew).length}</strong></span>`;
 }
 
 // ── ROUTE → SCOUT FALLBACK ────────────────────────────────────────────────────
@@ -1244,6 +1273,7 @@ function go(){
   const status = document.getElementById('f-status').value;
   const rn     = document.getElementById('f-rn').value;
   const mm     = document.getElementById('f-mm').value;
+  const auto   = document.getElementById('f-auto').value;
   const q      = document.getElementById('f-q').value.toLowerCase();
 
   filtered = ALL_DATA.filter(r=>{
@@ -1251,6 +1281,7 @@ function go(){
     if(status && r.pay_status !== status) return false;
     if(rn && r.rn !== rn) return false;
     if(mm === 'yes' && !r.mismatch) return false;
+    if(auto && r.auto_renew !== (auto === 'yes')) return false;
     if(q && !r.name.toLowerCase().includes(q) && !r.address.toLowerCase().includes(q) && !r.email.toLowerCase().includes(q)) return false;
     return true;
   });
@@ -1266,7 +1297,7 @@ function go(){
 function srt(k){ if(sortKey===k) sortDir*=-1; else{sortKey=k;sortDir=1;} go(); }
 
 function clrFilters(){
-  ['f-scout','f-status','f-rn','f-mm'].forEach(id=>document.getElementById(id).value='');
+  ['f-scout','f-status','f-rn','f-mm','f-auto'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('f-q').value='';
   go();
 }
@@ -1320,7 +1351,7 @@ function render(){
       <td style="font-family:'DM Mono',monospace;font-size:12px;text-align:center">${r.route}</td>
       <td class="contact">${r.phone?`<span>${r.phone}</span>`:''}${r.email?`<a href="mailto:${r.email}">${r.email}</a>`:''}</td>
       <td><span class="badge ${ps}">${PL[ps]||ps.toUpperCase()}</span><br><span style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace">${r.pay_display}</span></td>
-      <td><span class="badge ${r.rn==='New'?'new':'renewal'}">${r.rn.toUpperCase()}</span></td>
+      <td><span class="badge ${r.rn==='New'?'new':'renewal'}">${r.rn.toUpperCase()}</span>${r.auto_renew?'<br><span class="badge auto">🔁 AUTO</span>':''}</td>
       <td>${holText}${mmPill}</td>
       <td style="font-size:12px;white-space:nowrap">${r.correct_last||'—'}</td>
       <td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);white-space:nowrap">${r.payment_date_display||'—'}</td>
@@ -1335,7 +1366,8 @@ function render(){
     `<span>Showing <strong>${filtered.length}</strong> of ${ALL_DATA.length} total</span>
      <span>💰 Paid: <strong>${paid}</strong></span>
      <span>⚠ Follow up: <strong>${watch}</strong></span>
-     <span>📅 Holiday adjustments: <strong>${mm}</strong></span>`;
+     <span>📅 Holiday adjustments: <strong>${mm}</strong></span>
+     <span>🔁 Auto-renew: <strong>${filtered.filter(r=>r.auto_renew).length}</strong></span>`;
 
   updateRouteBar();
 }

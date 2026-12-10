@@ -4,6 +4,13 @@ All notable changes to Flag Route Processor are recorded here, newest first.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/). The project is a single-file
 browser app and has no version numbers yet, so entries are grouped by date and commit.
 
+## 2026-12-10
+
+### Added
+- **Auto-Renew opt-in**: new optional Auto-Renew column mapping. Opted-in subscribers get a 🔁 AUTO badge,
+  an Auto-Renew filter and a count on both the Active and Non-Renewed tabs. The Non-Renewed tab now
+  points out opted-in people as the first ones to invoice. Tracking only; no payment changes.
+
 ## 2026-06-28
 
 ### Added
