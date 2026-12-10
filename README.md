@@ -53,12 +53,20 @@ The processor works with any spreadsheet layout. On first upload, you map your c
 
 **Required:** First Name, Last Name, Street Number, Street Name, Subdivision, Route, Scout, New/Renewal, Started Date, Renewed Date, Check #, Amount Paid
 
-**Optional:** Status, Expiration Year, First Holiday, Last Holiday, # of Flags, Phone, Email, Notes
+**Optional:** Status, Expiration Year, Auto-Renew, First Holiday, Last Holiday, # of Flags, Phone, Email, Notes
 
 - **New subscribers (N):** payment date comes from the Started column, falls back to Renewed
 - **Renewals (R):** payment date comes from the Renewed column, falls back to Started
 - **Status:** `GOOD` or expiration year `2026`/`2027` = active; `EXPIRED` = shown in win-back list
 - If no Status or Expiration Year columns are mapped, all rows with a name are treated as active
+
+## Auto-Renew
+
+If the sign-up form asks customers whether to renew them automatically each year, map that answer to **Auto-Renew** (Yes/Y/X/True count as opted in; auto-matched from headers like "Auto-Renew" or any question containing "automatically").
+
+- Opted-in subscribers show a **🔁 AUTO** badge and can be filtered on both tabs.
+- On the **Non-Renewed** tab, filter Auto-Renew → Opted in to get the list of people to send a renewal invoice to first.
+- This only tracks who opted in. It does not charge anyone; payment still happens by card link or check.
 
 ## Privacy
 
